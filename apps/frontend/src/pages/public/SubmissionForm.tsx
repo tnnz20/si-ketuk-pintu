@@ -749,7 +749,7 @@ export default function SubmissionForm() {
                   className="space-y-6"
                 >
                   <div className="overflow-hidden rounded-2xl border border-surface-alt bg-surface-container-lowest">
-                    <div className="flex items-center justify-between border-b border-surface-alt bg-surface-container-low px-6 py-4">
+                    <div className="border-b border-surface-alt bg-surface-container-low px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10">
                           <Users className="h-5 w-5 text-emerald-600" />
@@ -763,14 +763,6 @@ export default function SubmissionForm() {
                           </p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={addGuest}
-                        className="flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 font-label text-label-sm font-medium text-white transition-all hover:bg-emerald-700 hover:shadow-md"
-                      >
-                        <Plus className="h-4 w-4" />
-                        Tambah Tamu
-                      </button>
                     </div>
 
                     <div className="space-y-4 p-6">
@@ -832,6 +824,17 @@ export default function SubmissionForm() {
                           </div>
                         </motion.div>
                       ))}
+
+                      {guests.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={addGuest}
+                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-emerald-600/40 bg-emerald-500/5 px-4 py-3 font-label text-label-md font-semibold text-emerald-700 transition-all hover:border-emerald-600/70 hover:bg-emerald-500/10 active:scale-[0.99]"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Tambah Tamu
+                        </button>
+                      )}
 
                       {guests.length === 0 && (
                         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-outline-variant bg-surface-container-low py-12">
