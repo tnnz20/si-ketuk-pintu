@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import ApprovalLetterDialog from '@/components/requests/ApprovalLetterDialog';
+import EditAttachmentDialog from '@/components/requests/EditAttachmentDialog';
 import RescheduleDialog from '@/components/requests/RescheduleDialog';
 import LoadingOverlay from '@/components/shared/LoadingOverlay';
 import PdfPreviewModal from '@/components/shared/PdfPreviewModal';
@@ -26,12 +27,16 @@ import {
 import { generateApprovalLetterPdf } from '@/lib/pdf/approvalLetterPdf';
 import { generateRescheduleLetterPdf } from '@/lib/pdf/rescheduleLetterPdf';
 import { generateVisitRequestPdf } from '@/lib/pdf/visitRequestPdf';
-import type { RequestDetailResponse } from '@/types/api';
+import type { RequestDetailResponse, VisitLetterAttachment } from '@/types/api';
+import { attachmentLabels } from '@/constants/attachments';
+import { useSession } from '@/hooks/use-session';
 import { dateInputToEpoch, timeInputToEpoch } from '@/lib/dateTime';
 
 export default function RequestDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { role } = useSession();
+  const isAdmin = role === 'admin';
   const [data, setData] = useState<RequestDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirm, setConfirm] = useState<'approved' | 'rejected'>();
@@ -41,6 +46,8 @@ export default function RequestDetail() {
   const [deleteApprovalConfirm, setDeleteApprovalConfirm] = useState(false);
   const [rescheduleDialog, setRescheduleDialog] = useState(false);
   const [deleteRescheduleConfirm, setDeleteRescheduleConfirm] = useState(false);
+  const [editingAttachment, setEditingAttachment] = useState<VisitLetterAttachment | null>(null);
+  const [deletingAttachment, setDeletingAttachment] = useState<VisitLetterAttachment | null>(null);
 
   // PDF Preview State
   const [previewModal, setPreviewModal] = useState<{
@@ -299,7 +306,7 @@ export default function RequestDetail() {
       {/* Main Grid Layout */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* LEFT COLUMN (Span 8): Primary Data & Documents */}
-        <div className="space-y-5 lg:col-span-8">
+        <div className="min-w-0 space-y-5 lg:col-span-8">
           <RequestSummary request={request} />
           <RequestDetails request={request} />
           <RequestGuests guests={request.guests || []} />
@@ -307,11 +314,14 @@ export default function RequestDetail() {
         </div>
 
         {/* RIGHT COLUMN (Span 4): Admin Actions, Attached Docs & Mini Calendar */}
-        <div className="space-y-5 lg:col-span-4">
+        <div className="min-w-0 space-y-5 lg:col-span-4">
           <RequestActionsDocuments
             request={request}
+            canManageAttachments={isAdmin}
             onStatusChange={setConfirm}
             onPreview={previewAttachment}
+            onEditAttachment={setEditingAttachment}
+            onDeleteAttachment={setDeletingAttachment}
             onGeneratePdf={generatePdf}
             onApprovalGenerate={() => setApprovalDialog(true)}
             onApprovalDownload={downloadApproval}
@@ -378,6 +388,26 @@ export default function RequestDetail() {
           loading={approvalBusy}
           onCancel={() => setDeleteApprovalConfirm(false)}
           onConfirm={removeApproval}
+        />
+      )}
+
+      {/* Edit Attachment Dialog (UI only — backend pending) */}
+      {editingAttachment && (
+        <EditAttachmentDialog
+          attachment={editingAttachment}
+          onClose={() => setEditingAttachment(null)}
+          onSubmit={() => setEditingAttachment(null)}
+        />
+      )}
+
+      {/* Delete Attachment Confirm (UI only — backend pending) */}
+      {deletingAttachment && (
+        <ConfirmDialog
+          title={`Hapus ${attachmentLabels[deletingAttachment.attachment_type]}?`}
+          description={`File "${deletingAttachment.original_name}" akan dihapus dari dokumen terlampir.`}
+          action="Hapus"
+          onCancel={() => setDeletingAttachment(null)}
+          onConfirm={() => setDeletingAttachment(null)}
         />
       )}
 
