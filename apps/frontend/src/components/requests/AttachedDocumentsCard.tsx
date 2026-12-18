@@ -32,7 +32,7 @@ export default function AttachedDocumentsCard({
               key={`${attachment.id}-${attachment.attachment_type}`}
               className="bg-civic-cardFill flex items-center justify-between rounded-2xl border border-civic-border p-3"
             >
-              <div className="mr-2 min-w-0 truncate">
+              <div className="mr-2 min-w-0 flex-1">
                 <p className="text-2xs font-extrabold tracking-wider text-civic-muted uppercase">
                   {attachmentLabels[attachment.attachment_type]}
                 </p>

@@ -12,7 +12,7 @@ export default function RequestSummary({ request }: RequestSummaryProps) {
   return (
     <Card className="space-y-4 p-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-        <div className="space-y-2">
+        <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="bg-civic-neutralFill rounded-lg border border-civic-border px-2.5 py-1 font-mono text-label-sm font-extrabold tracking-wider text-civic-dark">
               {request.token}
@@ -20,11 +20,11 @@ export default function RequestSummary({ request }: RequestSummaryProps) {
             <StatusBadge status={request.status} />
           </div>
 
-          <h2 className="text-2xl leading-snug font-extrabold tracking-tight text-civic-dark sm:text-3xl">
+          <h2 className="text-2xl leading-snug font-extrabold tracking-tight break-words text-civic-dark sm:text-3xl">
             {request.tema_kunjungan}
           </h2>
 
-          <p className="text-xs font-medium text-civic-muted sm:text-sm">
+          <p className="text-xs font-medium break-words text-civic-muted sm:text-sm">
             Pengirim: <strong className="text-civic-dark">{request.nama_instansi}</strong>
           </p>
         </div>

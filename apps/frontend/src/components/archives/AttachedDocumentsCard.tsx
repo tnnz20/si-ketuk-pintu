@@ -1,4 +1,4 @@
-﻿import { Download, FileText, Paperclip } from 'lucide-react';
+import { Download, FileText, Paperclip } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Attachment } from '@/types/api';
 import { downloadAttachment } from '@/lib/api/requests';
@@ -54,7 +54,7 @@ export default function AttachedDocumentsCard({
               key={document.id}
               className="bg-civic-cardFill flex items-center justify-between rounded-2xl border border-civic-border p-3"
             >
-              <div className="mr-2 flex items-center gap-2 truncate">
+              <div className="mr-2 flex min-w-0 flex-1 items-center gap-2">
                 <FileText className="h-4 w-4 shrink-0 text-civic-muted" />
                 <span className="truncate text-xs font-bold text-civic-dark">
                   {document.original_name}
@@ -64,7 +64,7 @@ export default function AttachedDocumentsCard({
                 type="button"
                 onClick={() => void download(document)}
                 aria-label={`Unduh ${document.original_name}`}
-                className="cursor-pointer rounded-xl p-1.5 text-civic-muted transition-colors hover:bg-white hover:text-civic-dark"
+                className="shrink-0 cursor-pointer rounded-xl p-1.5 text-civic-muted transition-colors hover:bg-white hover:text-civic-dark"
               >
                 <Download className="h-4 w-4" />
               </button>

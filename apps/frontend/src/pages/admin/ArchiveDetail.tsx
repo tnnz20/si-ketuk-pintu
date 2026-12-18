@@ -100,7 +100,7 @@ export default function ArchiveDetail() {
       {/* Main Grid Layout */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* LEFT COLUMN (Span 8): Primary Data & History */}
-        <div className="space-y-5 lg:col-span-8">
+        <div className="min-w-0 space-y-5 lg:col-span-8">
           <RequestSummary request={request} />
           <RequestDetails request={request} />
           <RequestGuests guests={request.guests || []} />
@@ -108,7 +108,7 @@ export default function ArchiveDetail() {
         </div>
 
         {/* RIGHT COLUMN (Span 4): Archive Documents */}
-        <div className="space-y-5 lg:col-span-4">
+        <div className="min-w-0 space-y-5 lg:col-span-4">
           <DocumentationCard requestId={request.id} images={documentationImages} onChanged={load} />
           <DaftarAbsenCard requestId={request.id} attachment={daftarAbsen} onChanged={load} />
           <AttachedDocumentsCard requestId={request.id} attachments={request.attachments} />

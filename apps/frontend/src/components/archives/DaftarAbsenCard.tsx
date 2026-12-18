@@ -231,25 +231,31 @@ function DaftarAbsenUploadDialog({ busy, onClose, onSubmit }: DaftarAbsenUploadD
         </>
       }
     >
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         <input
           type="file"
           accept=".pdf,application/pdf"
           onChange={handleSelect}
           aria-label="Pilih file daftar absen"
-          className="file:bg-civic-cardFill w-full cursor-pointer rounded-xl border border-civic-border bg-civic-surface p-2.5 text-xs text-civic-dark file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-civic-dark"
+          className="file:bg-civic-cardFill block w-full max-w-full min-w-0 cursor-pointer rounded-xl border border-civic-border bg-civic-surface p-2.5 text-xs text-civic-dark file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-civic-dark"
         />
 
         {error && (
-          <p role="alert" className="rounded-xl bg-rose-50 p-2.5 text-2xs font-bold text-rose-700">
+          <p
+            role="alert"
+            className="rounded-xl bg-rose-50 p-2.5 text-2xs font-bold break-words text-rose-700"
+          >
             {error}
           </p>
         )}
 
         {file && !error && (
-          <p className="bg-civic-cardFill rounded-xl border border-civic-border px-3 py-2 text-2xs font-bold text-civic-dark">
-            {file.name} &middot; {formatBytes(file.size)}
-          </p>
+          <div className="bg-civic-cardFill flex min-w-0 items-center justify-between gap-2 rounded-xl border border-civic-border px-3 py-2 text-2xs font-bold text-civic-dark">
+            <span className="min-w-0 truncate" title={file.name}>
+              {file.name}
+            </span>
+            <span className="shrink-0 text-civic-muted">{formatBytes(file.size)}</span>
+          </div>
         )}
       </div>
     </Dialog>
