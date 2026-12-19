@@ -25,7 +25,7 @@ export default function Dialog({ open, title, description, children, footer, onC
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        <div className="py-2 text-xs text-civic-dark">{children}</div>
+        <div className="min-w-0 py-2 text-xs text-civic-dark">{children}</div>
         {footer && <DialogFooter>{footer}</DialogFooter>}
       </DialogContent>
     </UiDialog>

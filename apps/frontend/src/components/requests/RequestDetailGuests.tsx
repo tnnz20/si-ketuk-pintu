@@ -32,19 +32,23 @@ export default function RequestDetailGuests({ guests }: RequestGuestsProps) {
           guests.map((guest, index) => (
             <div
               key={`${guest.guest_order || index}-${guest.nama}`}
-              className="bg-civic-cardFill flex items-center justify-between rounded-2xl border border-civic-border p-3.5 transition-colors hover:border-civic-dark/40"
+              className="bg-civic-cardFill flex items-center justify-between gap-3 rounded-2xl border border-civic-border p-3.5 transition-colors hover:border-civic-dark/40"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <div className="bg-civic-neutralFill flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-civic-border/60 text-xs font-extrabold text-civic-dark">
                   {guest.guest_order || index + 1}
                 </div>
-                <div>
-                  <h4 className="text-xs font-extrabold text-civic-dark">{guest.nama}</h4>
-                  <p className="text-label-sm font-medium text-civic-muted">{guest.jabatan}</p>
+                <div className="min-w-0">
+                  <h4 className="text-xs font-extrabold break-words text-civic-dark">
+                    {guest.nama}
+                  </h4>
+                  <p className="text-label-sm font-medium break-words text-civic-muted">
+                    {guest.jabatan}
+                  </p>
                 </div>
               </div>
 
-              <span className="bg-civic-approvedBg text-civic-approvedText rounded-lg px-2.5 py-1 text-2xs font-extrabold">
+              <span className="bg-civic-approvedBg text-civic-approvedText shrink-0 rounded-lg px-2.5 py-1 text-2xs font-extrabold">
                 Aktif
               </span>
             </div>

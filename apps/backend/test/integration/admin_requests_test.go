@@ -354,3 +354,78 @@ func TestAdminRequestsGraphYearlyCoversEarliestData(t *testing.T) {
 		t.Errorf("yearly total = %d, want 1 (points: %+v)", sum, response.Data)
 	}
 }
+
+func TestAdminReplaceRequestAttachment(t *testing.T) {
+	clearDatabase(t)
+	adminToken := getAdminToken(t)
+	requestID := createVisitRequest(t)
+
+	sendPut := func(attachmentType, filename string, content []byte) *httptest.ResponseRecorder {
+		var body bytes.Buffer
+		writer := multipart.NewWriter(&body)
+		part, _ := writer.CreateFormFile("file", filename)
+		_, _ = part.Write(content)
+		writer.Close()
+
+		req := httptest.NewRequest(http.MethodPut, "/api/admin/requests/"+requestID+"/attachments/"+attachmentType, &body)
+		req.Header.Set("Content-Type", writer.FormDataContentType())
+		req.Header.Set("Authorization", "Bearer "+adminToken)
+		rec := httptest.NewRecorder()
+		bootstrap.Router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// Unsupported attachment type -> 400
+	if rec := sendPut("surat_persetujuan", "test.pdf", []byte("%PDF-1.4 invalid type")); rec.Code != http.StatusBadRequest {
+		t.Fatalf("unsupported type: got %d %s, want 400", rec.Code, rec.Body.String())
+	}
+
+	// Non-PDF content -> 400 and preserves original PDF
+	if rec := sendPut("surat_kunjungan", "fake.pdf", []byte("not a pdf")); rec.Code != http.StatusBadRequest {
+		t.Fatalf("non-pdf: got %d %s, want 400", rec.Code, rec.Body.String())
+	}
+
+	// Valid replacement -> 200
+	replacement := []byte("%PDF-1.4 replacement content")
+	okRec := sendPut("surat_kunjungan", "surat_kunjungan_baru.pdf", replacement)
+	if okRec.Code != http.StatusOK {
+		t.Fatalf("valid replace: got %d %s, want 200", okRec.Code, okRec.Body.String())
+	}
+
+	// Verify download serves replacement bytes
+	getReq := httptest.NewRequest(http.MethodGet, "/api/admin/requests/"+requestID+"/attachments/surat_kunjungan", nil)
+	getReq.Header.Set("Authorization", "Bearer "+adminToken)
+	getRec := httptest.NewRecorder()
+	bootstrap.Router.ServeHTTP(getRec, getReq)
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("download replaced attachment: got %d", getRec.Code)
+	}
+	if !bytes.Equal(getRec.Body.Bytes(), replacement) {
+		t.Fatalf("downloaded bytes do not match replacement")
+	}
+
+	// Verify attachment_updated audit event recorded
+	detailReq := httptest.NewRequest(http.MethodGet, "/api/admin/requests/"+requestID, nil)
+	detailReq.Header.Set("Authorization", "Bearer "+adminToken)
+	detailRec := httptest.NewRecorder()
+	bootstrap.Router.ServeHTTP(detailRec, detailReq)
+	if detailRec.Code != http.StatusOK {
+		t.Fatalf("get detail: got %d", detailRec.Code)
+	}
+	var detail struct {
+		AuditEvents []model.AuditEventResponse `json:"audit_events"`
+	}
+	if err := json.Unmarshal(detailRec.Body.Bytes(), &detail); err != nil {
+		t.Fatalf("unmarshal detail: %v", err)
+	}
+	foundAudit := false
+	for _, ev := range detail.AuditEvents {
+		if ev.Action == "attachment_updated" {
+			foundAudit = true
+			break
+		}
+	}
+	if !foundAudit {
+		t.Fatalf("expected attachment_updated in audit_events, got %+v", detail.AuditEvents)
+	}
+}

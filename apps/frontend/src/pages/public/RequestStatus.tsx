@@ -176,7 +176,7 @@ export default function RequestStatus() {
             <Skeleton className="h-56 w-full rounded-3xl" />
             <Skeleton className="h-44 w-full rounded-3xl" />
           </div>
-          <div className="space-y-5 lg:col-span-4">
+          <div className="min-w-0 space-y-5 lg:col-span-4">
             <Skeleton className="h-60 w-full rounded-3xl" />
             <Skeleton className="h-44 w-full rounded-3xl" />
           </div>
@@ -225,14 +225,14 @@ export default function RequestStatus() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-8">
+        <div className="min-w-0 space-y-5 lg:col-span-8">
           <RequestSummary request={request} />
           <RequestDetails request={request} />
           <RequestGuests guests={request.guests || []} />
           <RequestAuditHistory events={request.audit_events || []} />
         </div>
 
-        <div className="space-y-5 lg:col-span-4">
+        <div className="min-w-0 space-y-5 lg:col-span-4">
           <SuratPermohonanCard generating={generating} onGeneratePdf={generatePdf} />
           <AttachedDocumentsCard
             attachments={documents}

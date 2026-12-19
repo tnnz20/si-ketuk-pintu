@@ -36,7 +36,7 @@ export default function PdfPreviewModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="soft-shadow relative w-full max-w-lg space-y-4 rounded-3xl border border-civic-border bg-civic-surface p-6">
+      <div className="soft-shadow relative max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl border border-civic-border bg-civic-surface p-5 sm:p-6">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-civic-border pb-3">
           <div className="flex items-center gap-2">
@@ -76,7 +76,7 @@ export default function PdfPreviewModal({
           )}
 
           {/* Modal Actions */}
-          <div className="flex items-center justify-center gap-2.5 pt-3">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-3">
             {blobUrl && (
               <a
                 href={blobUrl}

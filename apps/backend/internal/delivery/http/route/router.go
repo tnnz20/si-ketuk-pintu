@@ -34,7 +34,7 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 	router.Use(middleware.RequestLogger(deps.Logger))
 	router.Use(cors.New(cors.Config{
 		AllowOrigins:     deps.CORSOrigins,
-		AllowMethods:     []string{"GET", "POST", "PATCH", "DELETE", "OPTIONS"},
+		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		AllowCredentials: true,
 	}))
@@ -69,6 +69,7 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 			requests.PATCH("/:id/reschedule", deps.AdminRequestHandler.Reschedule)
 			requests.DELETE("/:id", deps.AdminRequestHandler.Delete)
 			requests.GET("/:id/attachments/:type", deps.AdminRequestHandler.DownloadAttachment)
+			requests.PUT("/:id/attachments/:type", deps.AdminRequestHandler.ReplaceAttachment)
 			requests.POST("/:id/approval-letter", deps.AdminRequestHandler.UploadApprovalLetter)
 			requests.DELETE("/:id/approval-letter", deps.AdminRequestHandler.DeleteApprovalLetter)
 			requests.POST("/:id/reschedule-letter", deps.AdminRequestHandler.UploadRescheduleLetter)

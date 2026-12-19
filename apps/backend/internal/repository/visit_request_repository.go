@@ -31,6 +31,7 @@ type VisitRequestRepository interface {
 	TokenExists(ctx context.Context, token string) (bool, error)
 
 	CreateAttachment(ctx context.Context, attachment *entity.Attachment) error
+	UpdateAttachment(ctx context.Context, attachment *entity.Attachment) error
 	FindAttachment(ctx context.Context, visitRequestID uuid.UUID, attachmentType string) (*entity.Attachment, error)
 	FindAttachmentByID(ctx context.Context, visitRequestID uuid.UUID, attachmentID int64) (*entity.Attachment, error)
 	ListAttachments(ctx context.Context, visitRequestID uuid.UUID, attachmentType string) ([]entity.Attachment, error)

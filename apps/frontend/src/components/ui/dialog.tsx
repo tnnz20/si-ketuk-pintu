@@ -47,7 +47,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'soft-shadow fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-3xl border border-civic-border bg-civic-surface p-5 text-sm text-civic-dark duration-150 outline-none sm:max-w-lg sm:p-6',
+          'soft-shadow fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 grid-cols-1 gap-4 overflow-x-hidden overflow-y-auto rounded-3xl border border-civic-border bg-civic-surface p-5 text-sm text-civic-dark duration-150 outline-none sm:max-w-lg sm:p-6',
           className,
         )}
         {...props}
@@ -75,7 +75,11 @@ function DialogContent({
 
 function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
-    <div data-slot="dialog-header" className={cn('flex flex-col gap-1.5', className)} {...props} />
+    <div
+      data-slot="dialog-header"
+      className={cn('flex min-w-0 flex-col gap-1.5 pr-8', className)}
+      {...props}
+    />
   );
 }
 
@@ -84,7 +88,7 @@ function DialogFooter({ className, children, ...props }: React.ComponentProps<'d
     <div
       data-slot="dialog-footer"
       className={cn(
-        'flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end',
+        'flex min-w-0 flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end',
         className,
       )}
       {...props}
@@ -99,7 +103,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        'text-base font-extrabold tracking-tight text-civic-dark sm:text-lg',
+        'text-base font-extrabold tracking-tight break-words text-civic-dark sm:text-lg',
         className,
       )}
       {...props}
@@ -111,7 +115,7 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn('text-xs font-medium text-civic-muted', className)}
+      className={cn('text-xs font-medium break-words text-civic-muted', className)}
       {...props}
     />
   );

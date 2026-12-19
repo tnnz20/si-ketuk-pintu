@@ -36,12 +36,12 @@ export default function ArchiveDetail() {
       <div className="animate-fade-in space-y-5">
         <Skeleton className="h-10 w-48 rounded-2xl" />
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-8">
+          <div className="min-w-0 space-y-5 lg:col-span-8">
             <Skeleton className="h-44 w-full rounded-3xl" />
             <Skeleton className="h-56 w-full rounded-3xl" />
             <Skeleton className="h-44 w-full rounded-3xl" />
           </div>
-          <div className="space-y-5 lg:col-span-4">
+          <div className="min-w-0 space-y-5 lg:col-span-4">
             <Skeleton className="h-60 w-full rounded-3xl" />
             <Skeleton className="h-44 w-full rounded-3xl" />
           </div>
@@ -100,7 +100,7 @@ export default function ArchiveDetail() {
       {/* Main Grid Layout */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* LEFT COLUMN (Span 8): Primary Data & History */}
-        <div className="space-y-5 lg:col-span-8">
+        <div className="min-w-0 space-y-5 lg:col-span-8">
           <RequestSummary request={request} />
           <RequestDetails request={request} />
           <RequestGuests guests={request.guests || []} />
@@ -108,7 +108,7 @@ export default function ArchiveDetail() {
         </div>
 
         {/* RIGHT COLUMN (Span 4): Archive Documents */}
-        <div className="space-y-5 lg:col-span-4">
+        <div className="min-w-0 space-y-5 lg:col-span-4">
           <DocumentationCard requestId={request.id} images={documentationImages} onChanged={load} />
           <DaftarAbsenCard requestId={request.id} attachment={daftarAbsen} onChanged={load} />
           <AttachedDocumentsCard requestId={request.id} attachments={request.attachments} />
