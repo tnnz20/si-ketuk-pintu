@@ -44,6 +44,8 @@ var (
 	ErrDocumentationNotFound      = errors.New("documentation image not found")
 	ErrDaftarAbsenExists          = errors.New("attendance list already exists")
 	ErrDaftarAbsenNotFound        = errors.New("attendance list not found")
+	ErrUnsupportedAttachmentType  = errors.New("attachment type must be surat_kunjungan or surat_tugas")
+	ErrRequestAttachmentNotFound  = errors.New("attachment not found")
 )
 
 // VisitRequestStore defines the persistence operations required by
@@ -51,6 +53,7 @@ var (
 type VisitRequestStore interface {
 	Create(ctx context.Context, visitRequest *entity.VisitRequest) error
 	CreateAttachment(ctx context.Context, attachment *entity.Attachment) error
+	UpdateAttachment(ctx context.Context, attachment *entity.Attachment) error
 	FindAttachment(ctx context.Context, visitRequestID uuid.UUID, attachmentType string) (*entity.Attachment, error)
 	FindAttachmentByID(ctx context.Context, visitRequestID uuid.UUID, attachmentID int64) (*entity.Attachment, error)
 	ListAttachments(ctx context.Context, visitRequestID uuid.UUID, attachmentType string) ([]entity.Attachment, error)
@@ -91,7 +94,7 @@ type RescheduleInput struct {
 // VisitRequestUsecase orchestrates visit request business logic: creation,
 // review, rescheduling, and archive attachment management.
 type VisitRequestUsecase struct {
-	store     VisitRequestStore
+	store    VisitRequestStore
 	auditor  AuditEventCreator
 	logger   *logrus.Logger
 	uploader service.UploadService
@@ -533,6 +536,113 @@ func (u *VisitRequestUsecase) GetArchiveAttachment(ctx context.Context, requestI
 	return attachment, nil
 }
 
+// ReplaceAttachmentInput identifies an admin replacement of a submitted visit
+// request letter (surat_kunjungan or surat_tugas).
+type ReplaceAttachmentInput struct {
+	VisitRequestID  uuid.UUID
+	AttachmentType  string
+	AdministratorID int64
+	File            FileInput
+}
+
+type attachmentAuditSnapshot struct {
+	AttachmentType string `json:"attachment_type"`
+	OriginalName   string `json:"original_name"`
+	SizeBytes      int64  `json:"size_bytes"`
+}
+
+func isVisitLetterType(attachmentType string) bool {
+	return attachmentType == "surat_kunjungan" || attachmentType == "surat_tugas"
+}
+
+// ReplaceRequestAttachment replaces an existing surat_kunjungan or surat_tugas
+// PDF on a visit request. It validates and writes the new file before updating
+// the database, deletes the old file only after persistence succeeds, and
+// records an attachment_updated audit event.
+func (u *VisitRequestUsecase) ReplaceRequestAttachment(ctx context.Context, input ReplaceAttachmentInput) (*entity.Attachment, error) {
+	if !isVisitLetterType(input.AttachmentType) {
+		return nil, ErrUnsupportedAttachmentType
+	}
+	if _, err := u.store.FindByID(ctx, input.VisitRequestID); err != nil {
+		return nil, err
+	}
+
+	existing, err := u.store.FindAttachment(ctx, input.VisitRequestID, input.AttachmentType)
+	if err != nil {
+		return nil, err
+	}
+	if existing == nil {
+		return nil, ErrRequestAttachmentNotFound
+	}
+
+	saved, err := u.uploader.SavePDF(input.AttachmentType, input.File)
+	if err != nil {
+		return nil, err
+	}
+
+	oldStorageKey := existing.StorageKey
+	prevJSON, _ := json.Marshal(attachmentAuditSnapshot{
+		AttachmentType: existing.AttachmentType,
+		OriginalName:   existing.OriginalName,
+		SizeBytes:      existing.SizeBytes,
+	})
+	newJSON, _ := json.Marshal(attachmentAuditSnapshot{
+		AttachmentType: input.AttachmentType,
+		OriginalName:   saved.OriginalName,
+		SizeBytes:      saved.SizeBytes,
+	})
+
+	existing.OriginalName = saved.OriginalName
+	existing.StorageKey = saved.StorageKey
+	existing.ContentType = saved.ContentType
+	existing.SizeBytes = saved.SizeBytes
+	existing.ChecksumSHA256 = saved.ChecksumSHA256
+
+	if err := u.store.UpdateAttachment(ctx, existing); err != nil {
+		u.removeOrphanFile(saved.StorageKey, "update attachment failure")
+		return nil, err
+	}
+	if oldStorageKey != "" && oldStorageKey != saved.StorageKey {
+		u.removeOrphanFile(oldStorageKey, "old attachment cleanup after replacement")
+	}
+	u.recordAttachmentAudit(ctx, input, prevJSON, newJSON)
+	return existing, nil
+}
+
+func (u *VisitRequestUsecase) removeOrphanFile(storageKey, reason string) {
+	if u.uploader == nil || storageKey == "" {
+		return
+	}
+	if err := u.uploader.DeleteFile(storageKey); err != nil {
+		u.logger.WithError(err).WithField("storage_key", storageKey).Warnf("failed to remove file (%s)", reason)
+	}
+}
+
+func (u *VisitRequestUsecase) recordAttachmentAudit(
+	ctx context.Context,
+	input ReplaceAttachmentInput,
+	prevValue, newValue json.RawMessage,
+) {
+	if u.auditor == nil {
+		return
+	}
+	adminID := input.AdministratorID
+	if err := u.auditor.Create(ctx, &entity.AuditEvent{
+		VisitRequestID:  &input.VisitRequestID,
+		AdministratorID: &adminID,
+		ActorType:       "administrator",
+		Action:          "attachment_updated",
+		PreviousValue:   prevValue,
+		NewValue:        newValue,
+		OccurredAt:      time.Now().UnixMilli(),
+	}); err != nil {
+		u.logger.WithError(err).WithFields(logrus.Fields{
+			"visit_request_id": input.VisitRequestID,
+			"action":           "attachment_updated",
+		}).Error("failed to create attachment audit event")
+	}
+}
+
 // Reschedule updates a pending request's visit date and time in WITA and
 // records a schedule_rescheduled audit event.
 func (u *VisitRequestUsecase) Reschedule(ctx context.Context, input RescheduleInput) error {
@@ -636,4 +746,3 @@ func randomAlphanumeric(length int) (string, error) {
 
 	return string(result), nil
 }
-

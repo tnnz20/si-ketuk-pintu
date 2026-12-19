@@ -21,16 +21,17 @@ import (
 )
 
 type statusStoreStub struct {
-	request        *entity.VisitRequest
-	updated        string
-	graphPoints    []model.GraphPoint
-	attachments    map[string]*entity.Attachment // key: type or "type:id"
-	imageList      []entity.Attachment
-	createErr      error
-	createVisitErr error
-	createErrAfter int
-	deleteErr      error
-	createdCount   int
+	request             *entity.VisitRequest
+	updated             string
+	graphPoints         []model.GraphPoint
+	attachments         map[string]*entity.Attachment // key: type or "type:id"
+	imageList           []entity.Attachment
+	createErr           error
+	createVisitErr      error
+	createErrAfter      int
+	deleteErr           error
+	updateAttachmentErr error
+	createdCount        int
 }
 
 func attachmentKey(attachmentType string, id int64) string {
@@ -48,6 +49,15 @@ func (s *statusStoreStub) CreateAttachment(context.Context, *entity.Attachment) 
 		return errors.New("db down after first insert")
 	}
 	s.createdCount++
+	return nil
+}
+func (s *statusStoreStub) UpdateAttachment(_ context.Context, attachment *entity.Attachment) error {
+	if s.updateAttachmentErr != nil {
+		return s.updateAttachmentErr
+	}
+	if s.attachments != nil {
+		s.attachments[attachmentKey(attachment.AttachmentType, 0)] = attachment
+	}
 	return nil
 }
 func (s *statusStoreStub) FindAttachment(_ context.Context, _ uuid.UUID, attachmentType string) (*entity.Attachment, error) {
@@ -547,3 +557,156 @@ func TestDelete_RemovesPhysicalFiles(t *testing.T) {
 	}
 }
 
+func TestReplaceRequestAttachment_ReplacesAndRemovesOldFile(t *testing.T) {
+	tempDir := t.TempDir()
+	uploadSvc := service.NewFileSystemUploadService(tempDir)
+
+	oldSubDir := filepath.Join(tempDir, "surat-kunjungan")
+	if err := os.MkdirAll(oldSubDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldPath := filepath.Join(oldSubDir, "old.pdf")
+	if err := os.WriteFile(oldPath, []byte("%PDF-1.4 old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	reqID := uuid.New()
+	store := &statusStoreStub{
+		request: &entity.VisitRequest{ID: reqID, Status: "pending"},
+		attachments: map[string]*entity.Attachment{
+			"surat_kunjungan:0": {
+				ID:             12,
+				VisitRequestID: reqID,
+				AttachmentType: "surat_kunjungan",
+				OriginalName:   "lama.pdf",
+				StorageKey:     "surat-kunjungan/old.pdf",
+				ContentType:    "application/pdf",
+				SizeBytes:      12,
+				ChecksumSHA256: strings.Repeat("a", 64),
+			},
+		},
+	}
+	audit := &auditStub{}
+	uc := NewVisitRequestUsecase(store, audit, logrus.New(), uploadSvc)
+
+	updated, err := uc.ReplaceRequestAttachment(context.Background(), ReplaceAttachmentInput{
+		VisitRequestID:  reqID,
+		AttachmentType:  "surat_kunjungan",
+		AdministratorID: 7,
+		File:            FileInput{Reader: bytes.NewReader([]byte("%PDF-1.4 new content")), Filename: "baru.pdf", Size: 20},
+	})
+	if err != nil {
+		t.Fatalf("ReplaceRequestAttachment failed: %v", err)
+	}
+	if updated.OriginalName != "baru.pdf" || updated.StorageKey == "surat-kunjungan/old.pdf" {
+		t.Fatalf("unexpected updated attachment: %+v", updated)
+	}
+	if _, err := os.Stat(oldPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected old file removed, stat err = %v", err)
+	}
+	if audit.event == nil || audit.event.Action != "attachment_updated" {
+		t.Fatalf("expected attachment_updated audit event, got %#v", audit.event)
+	}
+}
+
+func TestReplaceRequestAttachment_RejectsInvalidPDFAndUnsupportedType(t *testing.T) {
+	tempDir := t.TempDir()
+	uploadSvc := service.NewFileSystemUploadService(tempDir)
+	oldSubDir := filepath.Join(tempDir, "surat-tugas")
+	if err := os.MkdirAll(oldSubDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldPath := filepath.Join(oldSubDir, "old.pdf")
+	if err := os.WriteFile(oldPath, []byte("%PDF-1.4 old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	reqID := uuid.New()
+	store := &statusStoreStub{
+		request: &entity.VisitRequest{ID: reqID, Status: "approved"},
+		attachments: map[string]*entity.Attachment{
+			"surat_tugas:0": {
+				ID:             15,
+				VisitRequestID: reqID,
+				AttachmentType: "surat_tugas",
+				OriginalName:   "tugas.pdf",
+				StorageKey:     "surat-tugas/old.pdf",
+				SizeBytes:      12,
+			},
+		},
+	}
+	uc := NewVisitRequestUsecase(store, &auditStub{}, logrus.New(), uploadSvc)
+
+	_, err := uc.ReplaceRequestAttachment(context.Background(), ReplaceAttachmentInput{
+		VisitRequestID:  reqID,
+		AttachmentType:  "surat_persetujuan",
+		AdministratorID: 7,
+		File:            FileInput{Reader: bytes.NewReader([]byte("%PDF-1.4 test")), Filename: "test.pdf", Size: 13},
+	})
+	if !errors.Is(err, ErrUnsupportedAttachmentType) {
+		t.Fatalf("err = %v, want ErrUnsupportedAttachmentType", err)
+	}
+
+	_, err = uc.ReplaceRequestAttachment(context.Background(), ReplaceAttachmentInput{
+		VisitRequestID:  reqID,
+		AttachmentType:  "surat_tugas",
+		AdministratorID: 7,
+		File:            FileInput{Reader: bytes.NewReader(pngBytes), Filename: "fake.pdf", Size: int64(len(pngBytes))},
+	})
+	if !errors.Is(err, ErrInvalidPDF) {
+		t.Fatalf("err = %v, want ErrInvalidPDF", err)
+	}
+	if _, statErr := os.Stat(oldPath); statErr != nil {
+		t.Fatalf("expected existing file preserved on validation error, got %v", statErr)
+	}
+}
+
+func TestReplaceRequestAttachment_ReturnsNotFoundWhenMissing(t *testing.T) {
+	store := &statusStoreStub{
+		request:     &entity.VisitRequest{ID: uuid.New(), Status: "pending"},
+		attachments: map[string]*entity.Attachment{},
+	}
+	uc := NewVisitRequestUsecase(store, &auditStub{}, logrus.New(), service.NewFileSystemUploadService(t.TempDir()))
+
+	_, err := uc.ReplaceRequestAttachment(context.Background(), ReplaceAttachmentInput{
+		VisitRequestID:  store.request.ID,
+		AttachmentType:  "surat_kunjungan",
+		AdministratorID: 7,
+		File:            FileInput{Reader: bytes.NewReader([]byte("%PDF-1.4 new")), Filename: "new.pdf", Size: 12},
+	})
+	if !errors.Is(err, ErrRequestAttachmentNotFound) {
+		t.Fatalf("err = %v, want ErrRequestAttachmentNotFound", err)
+	}
+}
+
+func TestReplaceRequestAttachment_CleansNewFileOnDBError(t *testing.T) {
+	tempDir := t.TempDir()
+	uploadSvc := service.NewFileSystemUploadService(tempDir)
+	store := &statusStoreStub{
+		request:             &entity.VisitRequest{ID: uuid.New(), Status: "pending"},
+		attachments:         map[string]*entity.Attachment{"surat_kunjungan:0": {ID: 1, AttachmentType: "surat_kunjungan", StorageKey: "surat-kunjungan/keep.pdf"}},
+		updateAttachmentErr: errors.New("db write error"),
+	}
+	uc := NewVisitRequestUsecase(store, &auditStub{}, logrus.New(), uploadSvc)
+
+	_, err := uc.ReplaceRequestAttachment(context.Background(), ReplaceAttachmentInput{
+		VisitRequestID:  store.request.ID,
+		AttachmentType:  "surat_kunjungan",
+		AdministratorID: 1,
+		File:            FileInput{Reader: bytes.NewReader([]byte("%PDF-1.4 new")), Filename: "new.pdf", Size: 12},
+	})
+	if err == nil {
+		t.Fatal("expected db error")
+	}
+
+	var files []string
+	_ = filepath.Walk(tempDir, func(path string, info os.FileInfo, err error) error {
+		if err == nil && !info.IsDir() {
+			files = append(files, path)
+		}
+		return nil
+	})
+	if len(files) != 0 {
+		t.Fatalf("expected new uploaded file cleaned up on DB failure, found %v", files)
+	}
+}
