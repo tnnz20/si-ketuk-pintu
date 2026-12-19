@@ -825,33 +825,14 @@ export default function SubmissionForm() {
                         </motion.div>
                       ))}
 
-                      {guests.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={addGuest}
-                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-emerald-600/40 bg-emerald-500/5 px-4 py-3 font-label text-label-md font-semibold text-emerald-700 transition-all hover:border-emerald-600/70 hover:bg-emerald-500/10 active:scale-[0.99]"
-                        >
-                          <Plus className="h-4 w-4" />
-                          Tambah Tamu
-                        </button>
-                      )}
-
-                      {guests.length === 0 && (
-                        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-outline-variant bg-surface-container-low py-12">
-                          <Users className="mb-4 h-12 w-12 text-on-surface-variant/50" />
-                          <p className="font-body-md text-body-md text-on-surface-variant">
-                            Belum ada tamu terdaftar
-                          </p>
-                          <button
-                            type="button"
-                            onClick={addGuest}
-                            className="mt-4 flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 font-label text-label-sm font-medium text-white transition-all hover:bg-emerald-700"
-                          >
-                            <Plus className="h-4 w-4" />
-                            Tambah Tamu Pertama
-                          </button>
-                        </div>
-                      )}
+                      <button
+                        type="button"
+                        onClick={addGuest}
+                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-emerald-600/40 bg-emerald-500/5 px-4 py-3 font-label text-label-md font-semibold text-emerald-700 transition-all hover:border-emerald-600/70 hover:bg-emerald-500/10 active:scale-[0.99]"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Tambah Tamu
+                      </button>
                     </div>
                   </div>
                 </motion.div>

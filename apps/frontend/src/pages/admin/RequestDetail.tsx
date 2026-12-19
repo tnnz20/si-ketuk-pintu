@@ -19,11 +19,13 @@ import {
   deleteRescheduleLetter,
   downloadAttachment,
   getRequestById,
+  replaceRequestAttachment,
   rescheduleRequest,
   updateStatus,
   uploadApprovalLetter,
   uploadRescheduleLetter,
 } from '@/lib/api/requests';
+import { toErrorMessage } from '@/lib/utils';
 import { generateApprovalLetterPdf } from '@/lib/pdf/approvalLetterPdf';
 import { generateRescheduleLetterPdf } from '@/lib/pdf/rescheduleLetterPdf';
 import { generateVisitRequestPdf } from '@/lib/pdf/visitRequestPdf';
@@ -47,7 +49,7 @@ export default function RequestDetail() {
   const [rescheduleDialog, setRescheduleDialog] = useState(false);
   const [deleteRescheduleConfirm, setDeleteRescheduleConfirm] = useState(false);
   const [editingAttachment, setEditingAttachment] = useState<VisitLetterAttachment | null>(null);
-  const [deletingAttachment, setDeletingAttachment] = useState<VisitLetterAttachment | null>(null);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
 
   // PDF Preview State
   const [previewModal, setPreviewModal] = useState<{
@@ -234,6 +236,21 @@ export default function RequestDetail() {
     }
   }
 
+  async function handleReplaceAttachment(file: File) {
+    if (!id || !editingAttachment) return;
+    setAttachmentBusy(true);
+    try {
+      await replaceRequestAttachment(id, editingAttachment.attachment_type, file);
+      toast.success(`${attachmentLabels[editingAttachment.attachment_type]} berhasil diperbarui.`);
+      setEditingAttachment(null);
+      load();
+    } catch (error) {
+      toast.error(toErrorMessage(error));
+    } finally {
+      setAttachmentBusy(false);
+    }
+  }
+
   function generatePdf() {
     if (generating || !data) return;
     setGenerating(true);
@@ -252,12 +269,12 @@ export default function RequestDetail() {
       <div className="animate-fade-in space-y-5">
         <Skeleton className="h-10 w-48 rounded-2xl" />
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-8">
+          <div className="min-w-0 space-y-5 lg:col-span-8">
             <Skeleton className="h-44 w-full rounded-3xl" />
             <Skeleton className="h-56 w-full rounded-3xl" />
             <Skeleton className="h-44 w-full rounded-3xl" />
           </div>
-          <div className="space-y-5 lg:col-span-4">
+          <div className="min-w-0 space-y-5 lg:col-span-4">
             <Skeleton className="h-60 w-full rounded-3xl" />
             <Skeleton className="h-44 w-full rounded-3xl" />
           </div>
@@ -321,7 +338,6 @@ export default function RequestDetail() {
             onStatusChange={setConfirm}
             onPreview={previewAttachment}
             onEditAttachment={setEditingAttachment}
-            onDeleteAttachment={setDeletingAttachment}
             onGeneratePdf={generatePdf}
             onApprovalGenerate={() => setApprovalDialog(true)}
             onApprovalDownload={downloadApproval}
@@ -331,6 +347,7 @@ export default function RequestDetail() {
             onRescheduleDelete={() => setDeleteRescheduleConfirm(true)}
             generating={generating}
             approvalBusy={approvalBusy}
+            attachmentBusy={attachmentBusy}
           />
         </div>
       </div>
@@ -391,23 +408,15 @@ export default function RequestDetail() {
         />
       )}
 
-      {/* Edit Attachment Dialog (UI only — backend pending) */}
+      {/* Edit Attachment Dialog */}
       {editingAttachment && (
         <EditAttachmentDialog
           attachment={editingAttachment}
-          onClose={() => setEditingAttachment(null)}
-          onSubmit={() => setEditingAttachment(null)}
-        />
-      )}
-
-      {/* Delete Attachment Confirm (UI only — backend pending) */}
-      {deletingAttachment && (
-        <ConfirmDialog
-          title={`Hapus ${attachmentLabels[deletingAttachment.attachment_type]}?`}
-          description={`File "${deletingAttachment.original_name}" akan dihapus dari dokumen terlampir.`}
-          action="Hapus"
-          onCancel={() => setDeletingAttachment(null)}
-          onConfirm={() => setDeletingAttachment(null)}
+          loading={attachmentBusy}
+          onClose={() => {
+            if (!attachmentBusy) setEditingAttachment(null);
+          }}
+          onSubmit={handleReplaceAttachment}
         />
       )}
 

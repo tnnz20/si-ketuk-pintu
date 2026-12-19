@@ -32,7 +32,6 @@ interface RequestActionsDocumentsProps {
   onStatusChange: (status: 'approved' | 'rejected') => void;
   onPreview: (type: OriginalAttachmentType, filename: string) => void;
   onEditAttachment?: (attachment: VisitLetterAttachment) => void;
-  onDeleteAttachment?: (attachment: VisitLetterAttachment) => void;
   onGeneratePdf: () => void;
   onApprovalGenerate: () => void;
   onApprovalDownload: () => void;
@@ -42,6 +41,7 @@ interface RequestActionsDocumentsProps {
   onRescheduleDelete: () => void;
   generating: boolean;
   approvalBusy: boolean;
+  attachmentBusy?: boolean;
 }
 
 export default function RequestDetailActionsDocuments({
@@ -50,7 +50,6 @@ export default function RequestDetailActionsDocuments({
   onStatusChange,
   onPreview,
   onEditAttachment,
-  onDeleteAttachment,
   onGeneratePdf,
   onApprovalGenerate,
   onApprovalDownload,
@@ -60,6 +59,7 @@ export default function RequestDetailActionsDocuments({
   onRescheduleDelete,
   generating,
   approvalBusy,
+  attachmentBusy = false,
 }: RequestActionsDocumentsProps) {
   // Parse visit date for calendar widget
   const visitDate = request.tanggal_kunjungan
@@ -273,7 +273,7 @@ export default function RequestDetailActionsDocuments({
           ) : (
             mainAttachments.map((doc) => (
               <div
-                key={doc.attachment_type}
+                key={`${doc.id}-${doc.attachment_type}`}
                 className="bg-civic-cardFill hover:bg-civic-neutralFill/50 group flex items-center justify-between rounded-2xl border border-civic-border p-3 transition-colors"
               >
                 <div className="mr-2 flex min-w-0 flex-1 items-center gap-2">
@@ -294,26 +294,16 @@ export default function RequestDetailActionsDocuments({
                     <Eye className="h-4 w-4" />
                   </button>
                   {canManageAttachments && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onEditAttachment?.(doc)}
-                        aria-label={`Edit ${doc.original_name}`}
-                        className="cursor-pointer rounded-xl p-1.5 text-civic-muted transition-colors hover:bg-white hover:text-civic-dark"
-                        title="Edit Dokumen"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteAttachment?.(doc)}
-                        aria-label={`Hapus ${doc.original_name}`}
-                        className="cursor-pointer rounded-xl p-1.5 text-civic-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
-                        title="Hapus Dokumen"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => onEditAttachment?.(doc)}
+                      disabled={attachmentBusy}
+                      aria-label={`Edit ${doc.original_name}`}
+                      className="cursor-pointer rounded-xl p-1.5 text-civic-muted transition-colors hover:bg-white hover:text-civic-dark disabled:cursor-not-allowed disabled:opacity-50"
+                      title="Edit Dokumen"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
                   )}
                 </div>
               </div>

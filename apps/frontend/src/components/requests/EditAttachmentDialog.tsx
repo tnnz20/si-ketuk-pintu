@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { FileText, Upload } from 'lucide-react';
 import Dialog from '@/components/shared/Dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { attachmentLabels } from '@/constants/attachments';
 import { formatBytes } from '@/lib/formatBytes';
 import type { VisitLetterAttachment } from '@/types/api';
@@ -9,12 +11,14 @@ const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB
 
 interface EditAttachmentDialogProps {
   attachment: VisitLetterAttachment;
+  loading?: boolean;
   onClose: () => void;
-  onSubmit: (file: File) => void;
+  onSubmit: (file: File) => void | Promise<void>;
 }
 
 export default function EditAttachmentDialog({
   attachment,
+  loading = false,
   onClose,
   onSubmit,
 }: EditAttachmentDialogProps) {
@@ -30,11 +34,13 @@ export default function EditAttachmentDialog({
     const extension = selected.name.slice(selected.name.lastIndexOf('.')).toLowerCase();
     const invalidType = selected.type !== '' && selected.type !== 'application/pdf';
     if (extension !== '.pdf' || invalidType) {
+      event.target.value = '';
       setError('File harus berformat PDF.');
       setFile(undefined);
       return;
     }
     if (selected.size > MAX_PDF_BYTES) {
+      event.target.value = '';
       setError('Ukuran file melebihi 5 MB.');
       setFile(undefined);
       return;
@@ -49,25 +55,22 @@ export default function EditAttachmentDialog({
       open
       title={`Edit ${label}`}
       description="Pilih file PDF baru untuk mengganti dokumen yang terlampir (maksimal 5 MB)."
-      onClose={onClose}
+      onClose={() => {
+        if (!loading) onClose();
+      }}
       footer={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="hover:bg-civic-neutralFill cursor-pointer rounded-xl border border-civic-border bg-civic-surface px-4 py-2 text-xs font-bold text-civic-dark transition-all"
-          >
+          <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
             Batal
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={() => file && onSubmit(file)}
-            disabled={!file || Boolean(error)}
-            className="hover:bg-civic-darkHover inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-civic-dark px-4 py-2 text-xs font-extrabold text-white shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={loading || !file || Boolean(error)}
           >
             <Upload className="h-3.5 w-3.5" />
-            Simpan Perubahan
-          </button>
+            {loading ? 'Menyimpan...' : 'Simpan Perubahan'}
+          </Button>
         </>
       }
     >
@@ -85,12 +88,13 @@ export default function EditAttachmentDialog({
           </div>
         </div>
 
-        <input
+        <Input
           type="file"
           accept=".pdf,application/pdf"
           onChange={handleSelect}
+          disabled={loading}
           aria-label={`Pilih file pengganti untuk ${label}`}
-          className="file:bg-civic-cardFill block w-full max-w-full min-w-0 cursor-pointer rounded-xl border border-civic-border bg-civic-surface p-2.5 text-xs text-civic-dark file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-civic-dark"
+          className="file:bg-civic-cardFill h-auto max-w-full min-w-0 cursor-pointer rounded-xl p-2.5 file:mr-3 file:cursor-pointer file:rounded-lg file:px-3 file:py-1.5 file:font-bold file:text-civic-dark"
         />
 
         {error && (

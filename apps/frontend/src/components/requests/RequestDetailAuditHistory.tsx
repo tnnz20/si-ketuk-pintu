@@ -10,10 +10,12 @@ interface RequestAuditHistoryProps {
 const actionLabels: Record<string, string> = {
   request_submitted: 'Permohonan dikirim',
   status_changed: 'Status diubah',
+  schedule_rescheduled: 'Jadwal kunjungan diubah',
   approval_letter_uploaded: 'Surat persetujuan diunggah',
   reschedule_letter_uploaded: 'Surat penjadwalan ulang diunggah',
   documentation_uploaded: 'Dokumentasi diunggah',
   attendance_uploaded: 'Daftar absen diunggah',
+  attachment_updated: 'Dokumen lampiran diperbarui',
 };
 
 const actorLabels: Record<string, string> = {
