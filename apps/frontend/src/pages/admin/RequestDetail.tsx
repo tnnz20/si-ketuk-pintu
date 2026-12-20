@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import ApprovalLetterDialog from '@/components/requests/ApprovalLetterDialog';
+import EditAttachmentDialog from '@/components/requests/EditAttachmentDialog';
 import RescheduleDialog from '@/components/requests/RescheduleDialog';
 import LoadingOverlay from '@/components/shared/LoadingOverlay';
 import PdfPreviewModal from '@/components/shared/PdfPreviewModal';
@@ -18,20 +19,26 @@ import {
   deleteRescheduleLetter,
   downloadAttachment,
   getRequestById,
+  replaceRequestAttachment,
   rescheduleRequest,
   updateStatus,
   uploadApprovalLetter,
   uploadRescheduleLetter,
 } from '@/lib/api/requests';
+import { toErrorMessage } from '@/lib/utils';
 import { generateApprovalLetterPdf } from '@/lib/pdf/approvalLetterPdf';
 import { generateRescheduleLetterPdf } from '@/lib/pdf/rescheduleLetterPdf';
 import { generateVisitRequestPdf } from '@/lib/pdf/visitRequestPdf';
-import type { RequestDetailResponse } from '@/types/api';
+import type { RequestDetailResponse, VisitLetterAttachment } from '@/types/api';
+import { attachmentLabels } from '@/constants/attachments';
+import { useSession } from '@/hooks/use-session';
 import { dateInputToEpoch, timeInputToEpoch } from '@/lib/dateTime';
 
 export default function RequestDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { role } = useSession();
+  const isAdmin = role === 'admin';
   const [data, setData] = useState<RequestDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirm, setConfirm] = useState<'approved' | 'rejected'>();
@@ -41,6 +48,8 @@ export default function RequestDetail() {
   const [deleteApprovalConfirm, setDeleteApprovalConfirm] = useState(false);
   const [rescheduleDialog, setRescheduleDialog] = useState(false);
   const [deleteRescheduleConfirm, setDeleteRescheduleConfirm] = useState(false);
+  const [editingAttachment, setEditingAttachment] = useState<VisitLetterAttachment | null>(null);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
 
   // PDF Preview State
   const [previewModal, setPreviewModal] = useState<{
@@ -227,6 +236,21 @@ export default function RequestDetail() {
     }
   }
 
+  async function handleReplaceAttachment(file: File) {
+    if (!id || !editingAttachment) return;
+    setAttachmentBusy(true);
+    try {
+      await replaceRequestAttachment(id, editingAttachment.attachment_type, file);
+      toast.success(`${attachmentLabels[editingAttachment.attachment_type]} berhasil diperbarui.`);
+      setEditingAttachment(null);
+      load();
+    } catch (error) {
+      toast.error(toErrorMessage(error));
+    } finally {
+      setAttachmentBusy(false);
+    }
+  }
+
   function generatePdf() {
     if (generating || !data) return;
     setGenerating(true);
@@ -245,12 +269,12 @@ export default function RequestDetail() {
       <div className="animate-fade-in space-y-5">
         <Skeleton className="h-10 w-48 rounded-2xl" />
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-8">
+          <div className="min-w-0 space-y-5 lg:col-span-8">
             <Skeleton className="h-44 w-full rounded-3xl" />
             <Skeleton className="h-56 w-full rounded-3xl" />
             <Skeleton className="h-44 w-full rounded-3xl" />
           </div>
-          <div className="space-y-5 lg:col-span-4">
+          <div className="min-w-0 space-y-5 lg:col-span-4">
             <Skeleton className="h-60 w-full rounded-3xl" />
             <Skeleton className="h-44 w-full rounded-3xl" />
           </div>
@@ -299,7 +323,7 @@ export default function RequestDetail() {
       {/* Main Grid Layout */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* LEFT COLUMN (Span 8): Primary Data & Documents */}
-        <div className="space-y-5 lg:col-span-8">
+        <div className="min-w-0 space-y-5 lg:col-span-8">
           <RequestSummary request={request} />
           <RequestDetails request={request} />
           <RequestGuests guests={request.guests || []} />
@@ -307,11 +331,13 @@ export default function RequestDetail() {
         </div>
 
         {/* RIGHT COLUMN (Span 4): Admin Actions, Attached Docs & Mini Calendar */}
-        <div className="space-y-5 lg:col-span-4">
+        <div className="min-w-0 space-y-5 lg:col-span-4">
           <RequestActionsDocuments
             request={request}
+            canManageAttachments={isAdmin}
             onStatusChange={setConfirm}
             onPreview={previewAttachment}
+            onEditAttachment={setEditingAttachment}
             onGeneratePdf={generatePdf}
             onApprovalGenerate={() => setApprovalDialog(true)}
             onApprovalDownload={downloadApproval}
@@ -321,6 +347,7 @@ export default function RequestDetail() {
             onRescheduleDelete={() => setDeleteRescheduleConfirm(true)}
             generating={generating}
             approvalBusy={approvalBusy}
+            attachmentBusy={attachmentBusy}
           />
         </div>
       </div>
@@ -378,6 +405,18 @@ export default function RequestDetail() {
           loading={approvalBusy}
           onCancel={() => setDeleteApprovalConfirm(false)}
           onConfirm={removeApproval}
+        />
+      )}
+
+      {/* Edit Attachment Dialog */}
+      {editingAttachment && (
+        <EditAttachmentDialog
+          attachment={editingAttachment}
+          loading={attachmentBusy}
+          onClose={() => {
+            if (!attachmentBusy) setEditingAttachment(null);
+          }}
+          onSubmit={handleReplaceAttachment}
         />
       )}
 

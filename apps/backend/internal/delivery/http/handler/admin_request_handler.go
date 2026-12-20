@@ -296,7 +296,6 @@ func (h *AdminRequestHandler) Reschedule(ginContext *gin.Context) {
 		return
 	}
 
-
 	administratorID, _ := ginContext.Get(middleware.AdministratorIDKey)
 	if err := h.visitRequestUsecase.Reschedule(ginContext.Request.Context(), usecase.RescheduleInput{
 		VisitRequestID:  id,
@@ -480,6 +479,58 @@ func (h *AdminRequestHandler) DownloadAttachment(ginContext *gin.Context) {
 
 	h.logger.WithField("attachmentType", attachmentType).Warn("attachment not found in database record")
 	ginContext.JSON(http.StatusNotFound, model.ErrorResponse{Error: "attachment not found"})
+}
+
+// ReplaceAttachment replaces an existing surat_kunjungan or surat_tugas PDF
+// attachment for a visit request.
+func (h *AdminRequestHandler) ReplaceAttachment(ginContext *gin.Context) {
+	id, err := uuid.Parse(ginContext.Param("id"))
+	if err != nil {
+		ginContext.JSON(http.StatusBadRequest, model.ErrorResponse{Error: "invalid request id"})
+		return
+	}
+
+	attachmentType := ginContext.Param("type")
+	if attachmentType != "surat_kunjungan" && attachmentType != "surat_tugas" {
+		ginContext.JSON(http.StatusBadRequest, model.ErrorResponse{Error: "attachment type must be surat_kunjungan or surat_tugas"})
+		return
+	}
+
+	file, header, err := ginContext.Request.FormFile("file")
+	if err != nil {
+		ginContext.JSON(http.StatusBadRequest, model.ErrorResponse{Error: "file is required"})
+		return
+	}
+	defer file.Close()
+
+	adminValue, _ := ginContext.Get(middleware.AdministratorIDKey)
+	adminID, _ := adminValue.(int64)
+
+	attachment, err := h.visitRequestUsecase.ReplaceRequestAttachment(ginContext.Request.Context(), usecase.ReplaceAttachmentInput{
+		VisitRequestID:  id,
+		AttachmentType:  attachmentType,
+		AdministratorID: adminID,
+		File:            usecase.FileInput{Reader: file, Filename: header.Filename, Size: header.Size},
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrVisitRequestNotFound):
+			ginContext.JSON(http.StatusNotFound, model.ErrorResponse{Error: "request not found"})
+		case errors.Is(err, repository.ErrAttachmentNotFound), errors.Is(err, usecase.ErrRequestAttachmentNotFound):
+			ginContext.JSON(http.StatusNotFound, model.ErrorResponse{Error: "attachment not found"})
+		case errors.Is(err, usecase.ErrUnsupportedAttachmentType),
+			errors.Is(err, usecase.ErrInvalidPDF),
+			strings.Contains(err.Error(), "exceeds"):
+			ginContext.JSON(http.StatusBadRequest, model.ErrorResponse{Error: err.Error()})
+		default:
+			h.logger.WithError(err).WithFields(logrus.Fields{"request_id": id, "attachment_type": attachmentType}).Error("failed to replace attachment")
+			_ = ginContext.Error(err)
+			ginContext.JSON(http.StatusInternalServerError, model.ErrorResponse{Error: "internal server error"})
+		}
+		return
+	}
+
+	ginContext.JSON(http.StatusOK, gin.H{"attachment": toAttachmentResponse(*attachment)})
 }
 
 func respondArchiveError(ginContext *gin.Context, err error) {

@@ -104,9 +104,9 @@ export default function DocumentationCard({
           </EmptyHeader>
         </Empty>
       ) : (
-        <ul className="grid grid-cols-3 gap-3" aria-label="Daftar foto dokumentasi">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Daftar foto dokumentasi">
           {images.map((image) => (
-            <li key={image.id} className="group relative">
+            <li key={image.id} className="group relative min-w-0">
               <button
                 type="button"
                 onClick={() => setPreview(image)}
@@ -133,7 +133,7 @@ export default function DocumentationCard({
                 type="button"
                 onClick={() => setConfirmDelete(image)}
                 aria-label={`Hapus ${image.original_name}`}
-                className="absolute top-1 right-1 hidden cursor-pointer rounded-lg bg-white/90 p-1 text-rose-600 shadow transition-colors group-hover:block hover:bg-rose-50"
+                className="absolute top-1 right-1 cursor-pointer rounded-lg bg-white/90 p-1 text-rose-600 opacity-100 shadow transition-opacity hover:bg-rose-50 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>

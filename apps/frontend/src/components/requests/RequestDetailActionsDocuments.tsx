@@ -11,12 +11,13 @@ import {
   FileText,
   KeyRound,
   Paperclip,
+  Pencil,
   Trash2,
   XCircle,
 } from 'lucide-react';
 import StatusBadge from '@/components/shared/StatusBadge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { Attachment, VisitRequest } from '@/types/api';
+import type { Attachment, VisitLetterAttachment, VisitRequest } from '@/types/api';
 import { INDO_MONTHS } from '@/constants/dashboard';
 import { WITA_ZONE } from '@/lib/dateTime';
 
@@ -27,8 +28,10 @@ type OriginalAttachmentType = Extract<
 
 interface RequestActionsDocumentsProps {
   request: VisitRequest;
+  canManageAttachments?: boolean;
   onStatusChange: (status: 'approved' | 'rejected') => void;
   onPreview: (type: OriginalAttachmentType, filename: string) => void;
+  onEditAttachment?: (attachment: VisitLetterAttachment) => void;
   onGeneratePdf: () => void;
   onApprovalGenerate: () => void;
   onApprovalDownload: () => void;
@@ -38,12 +41,15 @@ interface RequestActionsDocumentsProps {
   onRescheduleDelete: () => void;
   generating: boolean;
   approvalBusy: boolean;
+  attachmentBusy?: boolean;
 }
 
 export default function RequestDetailActionsDocuments({
   request,
+  canManageAttachments = false,
   onStatusChange,
   onPreview,
+  onEditAttachment,
   onGeneratePdf,
   onApprovalGenerate,
   onApprovalDownload,
@@ -53,6 +59,7 @@ export default function RequestDetailActionsDocuments({
   onRescheduleDelete,
   generating,
   approvalBusy,
+  attachmentBusy = false,
 }: RequestActionsDocumentsProps) {
   // Parse visit date for calendar widget
   const visitDate = request.tanggal_kunjungan
@@ -113,7 +120,7 @@ export default function RequestDetailActionsDocuments({
   );
 
   const mainAttachments = (request.attachments || []).filter(
-    (doc): doc is Attachment & { attachment_type: OriginalAttachmentType } =>
+    (doc): doc is VisitLetterAttachment =>
       doc.attachment_type === 'surat_kunjungan' || doc.attachment_type === 'surat_tugas',
   );
 
@@ -266,10 +273,10 @@ export default function RequestDetailActionsDocuments({
           ) : (
             mainAttachments.map((doc) => (
               <div
-                key={doc.attachment_type}
+                key={`${doc.id}-${doc.attachment_type}`}
                 className="bg-civic-cardFill hover:bg-civic-neutralFill/50 group flex items-center justify-between rounded-2xl border border-civic-border p-3 transition-colors"
               >
-                <div className="mr-2 flex items-center gap-2 truncate">
+                <div className="mr-2 flex min-w-0 flex-1 items-center gap-2">
                   <FileText className="h-4 w-4 shrink-0 text-civic-muted" />
                   <span className="truncate text-xs font-bold text-civic-dark">
                     {doc.original_name}
@@ -280,11 +287,24 @@ export default function RequestDetailActionsDocuments({
                   <button
                     type="button"
                     onClick={() => onPreview(doc.attachment_type, doc.original_name)}
+                    aria-label={`Lihat ${doc.original_name}`}
                     className="cursor-pointer rounded-xl p-1.5 text-civic-muted transition-colors hover:bg-white hover:text-civic-dark"
                     title="Lihat Dokumen"
                   >
                     <Eye className="h-4 w-4" />
                   </button>
+                  {canManageAttachments && (
+                    <button
+                      type="button"
+                      onClick={() => onEditAttachment?.(doc)}
+                      disabled={attachmentBusy}
+                      aria-label={`Edit ${doc.original_name}`}
+                      className="cursor-pointer rounded-xl p-1.5 text-civic-muted transition-colors hover:bg-white hover:text-civic-dark disabled:cursor-not-allowed disabled:opacity-50"
+                      title="Edit Dokumen"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))

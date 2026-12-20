@@ -134,7 +134,7 @@ export default function RescheduleDialog({ open, loading, onSubmit, onCancel }: 
           )}
         </div>
 
-        <div className="mt-6 flex justify-end gap-2.5 border-t border-civic-border pt-3">
+        <div className="mt-6 flex flex-col-reverse gap-2 border-t border-civic-border pt-3 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onCancel}

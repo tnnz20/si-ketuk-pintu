@@ -31,6 +31,9 @@ func (s *listStoreFake) Create(context.Context, *entity.VisitRequest) error { re
 func (s *listStoreFake) CreateAttachment(context.Context, *entity.Attachment) error {
 	return nil
 }
+func (s *listStoreFake) UpdateAttachment(context.Context, *entity.Attachment) error {
+	return nil
+}
 func (s *listStoreFake) FindAttachment(context.Context, uuid.UUID, string) (*entity.Attachment, error) {
 	return nil, nil
 }
@@ -284,6 +287,102 @@ func TestUploadLetters_ReturnsAttachmentResponse(t *testing.T) {
 	}
 	if _, hasStorageKeyPascal := attMap["StorageKey"]; hasStorageKeyPascal {
 		t.Errorf("leaked 'StorageKey' in response: %v", attMap)
+	}
+}
+
+type replaceAttachmentStoreFake struct {
+	listStoreFake
+	attachment *entity.Attachment
+}
+
+func (s *replaceAttachmentStoreFake) FindAttachment(context.Context, uuid.UUID, string) (*entity.Attachment, error) {
+	return s.attachment, nil
+}
+
+func (s *replaceAttachmentStoreFake) UpdateAttachment(_ context.Context, a *entity.Attachment) error {
+	s.attachment = a
+	return nil
+}
+
+func TestReplaceAttachment_ValidatesAndReplaces(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	logger := logrus.New()
+	logger.Out = testDiscard{}
+
+	tempDir := t.TempDir()
+	uploadSvc := service.NewFileSystemUploadService(tempDir)
+	reqID := uuid.New()
+
+	store := &replaceAttachmentStoreFake{
+		listStoreFake: listStoreFake{
+			request: &entity.VisitRequest{ID: reqID, Status: "pending"},
+		},
+		attachment: &entity.Attachment{
+			ID:             7,
+			VisitRequestID: reqID,
+			AttachmentType: "surat_kunjungan",
+			OriginalName:   "lama.pdf",
+			StorageKey:     "surat-kunjungan/old.pdf",
+			ContentType:    "application/pdf",
+			SizeBytes:      12,
+		},
+	}
+	uc := usecase.NewVisitRequestUsecase(store, nil, logger, uploadSvc)
+	h := NewAdminRequestHandler(uc, logger, uploadSvc)
+
+	router := gin.New()
+	router.PUT("/requests/:id/attachments/:type", h.ReplaceAttachment)
+
+	// Invalid type -> 400
+	var badBody bytes.Buffer
+	badWriter := multipart.NewWriter(&badBody)
+	p, _ := badWriter.CreateFormFile("file", "approval.pdf")
+	_, _ = p.Write([]byte("%PDF-1.4 bad"))
+	badWriter.Close()
+	badReq := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/requests/%s/attachments/surat_persetujuan", reqID), &badBody)
+	badReq.Header.Set("Content-Type", badWriter.FormDataContentType())
+	badRec := httptest.NewRecorder()
+	router.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid type status = %d, want 400", badRec.Code)
+	}
+
+	// Missing file -> 400
+	missingFileReq := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/requests/%s/attachments/surat_kunjungan", reqID), bytes.NewReader(nil))
+	missingFileReq.Header.Set("Content-Type", "multipart/form-data; boundary=xyz")
+	missingFileRec := httptest.NewRecorder()
+	router.ServeHTTP(missingFileRec, missingFileReq)
+	if missingFileRec.Code != http.StatusBadRequest {
+		t.Fatalf("missing file status = %d, want 400", missingFileRec.Code)
+	}
+
+	// Valid PUT -> 200
+	var okBody bytes.Buffer
+	okWriter := multipart.NewWriter(&okBody)
+	part, _ := okWriter.CreateFormFile("file", "kunjungan_baru.pdf")
+	_, _ = part.Write([]byte("%PDF-1.4 updated"))
+	okWriter.Close()
+	okReq := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/requests/%s/attachments/surat_kunjungan", reqID), &okBody)
+	okReq.Header.Set("Content-Type", okWriter.FormDataContentType())
+	okRec := httptest.NewRecorder()
+	router.ServeHTTP(okRec, okReq)
+	if okRec.Code != http.StatusOK {
+		t.Fatalf("valid PUT status = %d, want 200, body=%s", okRec.Code, okRec.Body.String())
+	}
+
+	var resp map[string]any
+	if err := json.Unmarshal(okRec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal response: %v", err)
+	}
+	attMap, ok := resp["attachment"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected attachment object in response: %v", resp)
+	}
+	if attMap["original_name"] != "kunjungan_baru.pdf" {
+		t.Errorf("original_name = %v, want kunjungan_baru.pdf", attMap["original_name"])
+	}
+	if _, hasStorageKey := attMap["storage_key"]; hasStorageKey {
+		t.Errorf("leaked storage_key in response: %v", attMap)
 	}
 }
 

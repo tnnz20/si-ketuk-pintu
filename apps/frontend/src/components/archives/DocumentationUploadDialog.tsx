@@ -1,4 +1,4 @@
-﻿import { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { FileWarning, Images, Upload } from 'lucide-react';
 import Dialog from '@/components/shared/Dialog';
 import { uploadDocumentationImages } from '@/lib/api/archives';
@@ -91,7 +91,7 @@ export default function DocumentationUploadDialog({
         </>
       }
     >
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         <input
           ref={inputRef}
           type="file"
@@ -99,21 +99,21 @@ export default function DocumentationUploadDialog({
           accept=".png,.jpg,.jpeg,image/png,image/jpeg"
           onChange={handleSelect}
           aria-label="Pilih foto dokumentasi"
-          className="file:bg-civic-cardFill w-full cursor-pointer rounded-xl border border-civic-border bg-civic-surface p-2.5 text-xs text-civic-dark file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-civic-dark"
+          className="file:bg-civic-cardFill block w-full max-w-full min-w-0 cursor-pointer rounded-xl border border-civic-border bg-civic-surface p-2.5 text-xs text-civic-dark file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-civic-dark"
         />
 
         {error && (
           <p
             role="alert"
-            className="flex items-start gap-1.5 rounded-xl bg-rose-50 p-2.5 text-2xs font-bold text-rose-700"
+            className="flex min-w-0 items-start gap-1.5 rounded-xl bg-rose-50 p-2.5 text-2xs font-bold break-words text-rose-700"
           >
             <FileWarning className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {error}
+            <span className="min-w-0">{error}</span>
           </p>
         )}
 
         {files.length > 0 && !error && (
-          <ul className="space-y-1.5" aria-label="Foto terpilih">
+          <ul className="max-h-48 space-y-1.5 overflow-y-auto" aria-label="Foto terpilih">
             {files.map((file) => (
               <li
                 key={`${file.name}-${file.size}`}

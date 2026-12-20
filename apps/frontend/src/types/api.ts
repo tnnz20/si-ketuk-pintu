@@ -57,7 +57,11 @@ export interface AuditEvent {
 }
 
 export type AuditEventValue =
-  null | { status: string } | { tanggal_kunjungan: number; jam_kunjungan: number };
+  | null
+  | Record<string, never>
+  | { status: string }
+  | { tanggal_kunjungan: number; jam_kunjungan: number }
+  | { attachment_type: VisitLetterType; original_name: string; size_bytes: number };
 
 export interface RequestDetailResponse {
   request: VisitRequest;

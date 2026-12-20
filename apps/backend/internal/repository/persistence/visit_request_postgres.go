@@ -30,6 +30,27 @@ func (r *visitRequestRepository) CreateAttachment(ctx context.Context, attachmen
 	return nil
 }
 
+// UpdateAttachment updates metadata and storage key for an existing attachment record.
+func (r *visitRequestRepository) UpdateAttachment(ctx context.Context, attachment *entity.Attachment) error {
+	result := r.database.WithContext(ctx).
+		Model(&entity.Attachment{}).
+		Where("id = ?", attachment.ID).
+		Updates(map[string]any{
+			"original_name":   attachment.OriginalName,
+			"storage_key":     attachment.StorageKey,
+			"content_type":    attachment.ContentType,
+			"size_bytes":      attachment.SizeBytes,
+			"checksum_sha256": attachment.ChecksumSHA256,
+		})
+	if result.Error != nil {
+		return fmt.Errorf("update attachment: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return repository.ErrAttachmentNotFound
+	}
+	return nil
+}
+
 // FindAttachment returns the attachment of the given type for a visit
 // request, or (nil, nil) if none exists.
 func (r *visitRequestRepository) FindAttachment(ctx context.Context, visitRequestID uuid.UUID, attachmentType string) (*entity.Attachment, error) {

@@ -527,6 +527,51 @@ Content-Type: application/pdf
 
 ---
 
+### 12a. Replace Request Attachment
+Replace an existing submitted visit letter PDF (`surat_kunjungan` or `surat_tugas`) on a visit request (admin only). Existing submitted letters cannot be deleted—only replaced.
+
+**Endpoint:** `PUT /admin/requests/:id/attachments/:type`
+
+**Authentication:** Required (Bearer token)
+
+**Content-Type:** `multipart/form-data`
+
+**Path Parameters:**
+- `id` (string): UUID of the visit request
+- `type` (string): Attachment type (`surat_kunjungan` or `surat_tugas`)
+
+**Request Fields:**
+| Field | Type | Required | Format | Notes |
+|-------|------|----------|--------|-------|
+| `file` | file | ✓ | PDF only, max 5MB | Validated server-side (`application/pdf`). New file is persisted before updating metadata; old file is deleted only after the DB update succeeds. |
+
+**Response (Success):**
+```json
+{
+  "attachment": {
+    "id": 10,
+    "attachment_type": "surat_kunjungan",
+    "original_name": "surat_kunjungan_revisi.pdf",
+    "content_type": "application/pdf",
+    "size_bytes": 102400
+  }
+}
+```
+
+**Status Code:** `200 OK`
+
+**Audit Event:** Records `attachment_updated` with `actor_type = "administrator"` and `previous_value` / `new_value` snapshots (`attachment_type`, `original_name`, `size_bytes`).
+
+**Error Responses:**
+| Status | Error |
+|--------|-------|
+| `400 Bad Request` | Invalid UUID, unsupported attachment type, missing file, invalid PDF, or file exceeds 5MB |
+| `401 Unauthorized` | Missing or invalid token |
+| `404 Not Found` | Request or attachment not found |
+| `500 Internal Server Error` | Server error |
+
+---
+
 ### 13. List Archives
 Retrieve a paginated list of **approved** visit requests only (admin only). The status filter is forced to `approved` server-side and cannot be overridden by the client.
 
@@ -750,7 +795,7 @@ By default, the following origins are allowed:
 - `http://localhost:3000`
 - `http://localhost:5173`
 
-**Allowed Methods:** `GET`, `POST`, `PATCH`, `DELETE`, `OPTIONS`
+**Allowed Methods:** `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`
 
 **Allowed Headers:** `Origin`, `Content-Type`, `Authorization`
 

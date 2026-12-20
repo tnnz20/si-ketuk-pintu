@@ -6,6 +6,8 @@ import type {
   PaginatedRequestsResponse,
   RequestDetailResponse,
   StatsResponse,
+  VisitLetterAttachment,
+  VisitLetterType,
   VisitRequest,
 } from '@/types/api';
 
@@ -121,6 +123,19 @@ export function downloadAttachment(
   type: 'surat_kunjungan' | 'surat_tugas' | 'surat_persetujuan' | 'surat_reschedule',
 ): Promise<Blob> {
   return api(`/api/admin/requests/${id}/attachments/${type}`);
+}
+
+export function replaceRequestAttachment(
+  id: string,
+  type: VisitLetterType,
+  file: File,
+): Promise<{ attachment: VisitLetterAttachment }> {
+  const form = new FormData();
+  form.append('file', file);
+  return api(`/api/admin/requests/${id}/attachments/${type}`, {
+    method: 'PUT',
+    body: form,
+  });
 }
 
 export function downloadAttachmentByToken(
